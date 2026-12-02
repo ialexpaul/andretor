@@ -75,27 +75,24 @@ class TestFlujAgenticoValidacion:
 
 
 class TestFlujAgenticoSinApiKey:
-    """Tests del fallback cuando no hay API key de Gemini configurada."""
+    """Tests de resiliencia agéntica cuando no hay API key de Gemini configurada."""
 
     @pytest.mark.asyncio
-    async def test_flujo_agentico_fallback_a_rpa_sin_api_key(self):
-        """Sin API key de Gemini válida, el agente debe delegar al flujo RPA."""
+    async def test_flujo_agentico_resiliencia_sin_api_key(self):
+        """Sin API key de Gemini válida, el agente opera en modo de resiliencia agéntica."""
         msg = _make_msg(texto="Quiero una balanza")
 
-        resultado_rpa_mock = {"fase": "consulta", "resultado": "disponible", "stock": 5}
-
         with patch("app.flows.agentic_flow.settings") as mock_settings, \
-             patch("app.flows.rpa_flow.procesar_flujo_rpa", AsyncMock(return_value=resultado_rpa_mock)), \
-             patch("app.flows.agentic_flow.async_session_factory") as mock_session:
-            mock_session.return_value.__aenter__.return_value = AsyncMock()
-            mock_settings.GEMINI_API_KEY = "TU_GEMINI_API_KEY_AQUI"  # Placeholder = sin key válida
+             patch("app.flows.agentic_flow.enviar_mensaje", AsyncMock()):
+            mock_settings.GEMINI_API_KEY = "TU_GEMINI_API_KEY_AQUI"
             mock_settings.GEMINI_MODEL = "gemini-1.5-flash"
-            mock_settings.FLOW_MODE = "agentic"
 
             from app.flows.agentic_flow import procesar_flujo_agentico
             resultado = await procesar_flujo_agentico(msg)
 
-        assert resultado["modo"] in ("agentic_fallback", "agentic")
+        assert resultado["modo"] == "agentic"
+        assert "telefono" in resultado
+        assert len(resultado["respuesta"]) > 0
 
 
 class TestHerramientasAgente:

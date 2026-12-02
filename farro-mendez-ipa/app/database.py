@@ -1,49 +1,39 @@
-"""Configuración de la Base de Datos PostgreSQL con SQLAlchemy 2.0 (Async).
+"""Cliente Supabase para FARRO MENDEZ CORPORATION S.A.C. — IPA Platform.
 
-Gestiona el pool de conexiones asíncronas y las sesiones de base de datos.
+Reemplaza el motor SQLAlchemy/asyncpg por el SDK oficial supabase-py v2.
+Todas las operaciones de base de datos se realizan a través del cliente Supabase singleton.
 """
 
-from typing import AsyncGenerator
-from sqlalchemy.ext.asyncio import (
-    AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
-)
-from sqlalchemy.orm import DeclarativeBase
+import asyncio
+from supabase import create_client, Client
 from app.config import settings
 from app.utils.logger import logger
 
 
-class Base(DeclarativeBase):
-    """Clase base declarativa para todos los modelos ORM del sistema."""
-    pass
+def get_supabase_client() -> Client:
+    """Retorna el cliente Supabase singleton configurado con service_role key."""
+    return create_client(settings.SUPABASE_URL, settings.SUPABASE_SECRET_KEY)
 
 
-# Motor asíncrono para PostgreSQL (asyncpg)
-engine = create_async_engine(
-    settings.DATABASE_URL,
-    echo=False,
-    pool_pre_ping=True,
-    future=True,
-)
-
-# Fábrica de sesiones asíncronas
-async_session_factory = async_sessionmaker(
-    bind=engine,
-    class_=AsyncSession,
-    expire_on_commit=False,
-    autoflush=False,
-)
+# Singleton global — usado en toda la aplicación
+supabase_client: Client = get_supabase_client()
 
 
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    """Generador de dependencias para inyectar sesiones en FastAPI o servicios."""
-    async with async_session_factory() as session:
-        try:
-            yield session
-        except Exception as exc:
-            await session.rollback()
-            logger.error(f"Error en sesión de base de datos, rollback ejecutado: {exc}")
-            raise
-        finally:
-            await session.close()
+async def run_query(func, *args, **kwargs):
+    """Ejecuta una función sincrónica del SDK Supabase de forma asíncrona usando asyncio.to_thread."""
+    return await asyncio.to_thread(func, *args, **kwargs)
+
+
+async def init_db() -> None:
+    """Verifica la conexión a Supabase al arrancar la aplicación.
+
+    No crea tablas (éstas se gestionan via Supabase Dashboard o SQL Editor).
+    Simplemente comprueba que el cliente puede leer la tabla inventario.
+    """
+    try:
+        response = await asyncio.to_thread(
+            lambda: supabase_client.table("inventario").select("codigo").limit(1).execute()
+        )
+        logger.info("[DB] Conexión a Supabase verificada correctamente.")
+    except Exception as exc:
+        logger.warning(f"[DB] Aviso en verificación Supabase: {exc}")

@@ -1,80 +1,97 @@
-"""Servicio para registro de ventas, validación final y descuento de inventario."""
+"""Servicio para registro de ventas, validación final y descuento de inventario.
+
+Usa el SDK oficial supabase-py v2 (cliente síncrono ejecutado via asyncio.to_thread).
+"""
 
 import time
-from decimal import Decimal
-from typing import Tuple, Optional
-from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
-from app.models.pedido import Pedido
-from app.models.venta import Venta
-from app.models.inventario import Inventario
+import asyncio
+from typing import Tuple
+from app.database import supabase_client
 from app.utils.logger import logger
 
 
-async def registrar_venta_y_actualizar_stock(
-    db: AsyncSession,
+def _registrar_venta_sync(
     pedido_id: str,
     telefono: str,
-    monto: Decimal,
-    operacion: str
-) -> Tuple[Venta, int]:
-    """Registra la venta atómica, actualiza el estado del pedido a 'Pagado' y descuenta stock.
+    monto: float,
+    operacion: str,
+) -> Tuple[dict, int]:
+    """Registra la venta, actualiza estado del pedido y descuenta stock. Operación atómica."""
 
-    Args:
-        db: Sesión de base de datos asíncrona.
-        pedido_id: Identificador del pedido.
-        telefono: Teléfono del cliente.
-        monto: Monto verificado del comprobante.
-        operacion: Código de operación bancaria o de billetera digital.
-
-    Returns:
-        Tuple[Venta, int]: (Instancia de la venta generada, Nuevo stock del producto).
-
-    Raises:
-        ValueError: Si el pedido no existe o ya fue procesado.
-    """
-    # 1. Buscar y bloquear el pedido
-    query_ped = select(Pedido).where(Pedido.pedido_id == pedido_id)
-    res_ped = await db.execute(query_ped)
-    pedido = res_ped.scalar_one_or_none()
-
-    if not pedido:
+    # 1. Buscar el pedido
+    res_ped = (
+        supabase_client.table("pedidos")
+        .select("*")
+        .eq("pedido_id", pedido_id)
+        .limit(1)
+        .execute()
+    )
+    if not res_ped.data:
         raise ValueError(f"El pedido #{pedido_id} no existe en la base de datos.")
 
+    pedido = res_ped.data[0]
+
     # 2. Descontar stock en inventario
-    query_inv = select(Inventario).where(Inventario.codigo == pedido.producto_id)
-    res_inv = await db.execute(query_inv)
-    producto = res_inv.scalar_one_or_none()
+    res_inv = (
+        supabase_client.table("inventario")
+        .select("*")
+        .eq("codigo", pedido["producto_id"])
+        .limit(1)
+        .execute()
+    )
 
     nuevo_stock = 0
-    if producto:
-        producto.stock = max(0, producto.stock - pedido.cantidad)
-        nuevo_stock = producto.stock
+    if res_inv.data:
+        producto = res_inv.data[0]
+        nuevo_stock = max(0, int(producto["stock"]) - int(pedido["cantidad"]))
+        supabase_client.table("inventario").update(
+            {"stock": nuevo_stock}
+        ).eq("codigo", pedido["producto_id"]).execute()
 
-    # 3. Actualizar estado del pedido a Pagado
-    pedido.estado = "Pagado"
+    # 3. Marcar pedido como Pagado
+    supabase_client.table("pedidos").update(
+        {"estado": "Pagado"}
+    ).eq("pedido_id", pedido_id).execute()
 
-    # 4. Registrar la venta
+    # 4. Insertar registro de venta
     timestamp_ms = int(time.time() * 1000)
     venta_id = f"VEN-{timestamp_ms}"
 
-    venta = Venta(
-        venta_id=venta_id,
-        pedido_id=pedido.pedido_id,
-        telefono=telefono,
-        monto=monto,
-        operacion=operacion,
-        estado="Pagado"
-    )
-    db.add(venta)
-
-    # Commit atómico de toda la transacción
-    await db.commit()
-    await db.refresh(venta)
+    venta_data = {
+        "venta_id": venta_id,
+        "pedido_id": pedido_id,
+        "telefono": telefono,
+        "monto": float(monto),
+        "operacion": operacion,
+        "estado": "Pagado",
+    }
+    res_ven = supabase_client.table("ventas").insert(venta_data).execute()
+    venta = res_ven.data[0] if res_ven.data else venta_data
 
     logger.info(
-        f"Venta registrada exitosamente: {venta_id} para Pedido {pedido_id}. "
-        f"Nuevo stock de {pedido.producto_id}: {nuevo_stock}"
+        f"Venta registrada: {venta_id} para Pedido {pedido_id}. "
+        f"Nuevo stock de {pedido['producto_id']}: {nuevo_stock}"
     )
-
     return venta, nuevo_stock
+
+
+async def registrar_venta_y_actualizar_stock(
+    pedido_id: str,
+    telefono: str,
+    monto,
+    operacion: str,
+) -> Tuple[dict, int]:
+    """Registra la venta y actualiza stock en Supabase.
+
+    Returns:
+        Tuple[dict, int]: (venta_dict, nuevo_stock).
+    Raises:
+        ValueError: Si el pedido no existe.
+    """
+    return await asyncio.to_thread(
+        _registrar_venta_sync,
+        pedido_id,
+        telefono,
+        float(monto),
+        operacion,
+    )

@@ -61,6 +61,19 @@ TEMPLATE_DISPONIBILIDAD = (
     "¿Deseas comprar? Responde SI o NO."
 )
 
+def instrucciones_pago() -> str:
+    """Texto con los datos de pago reales (desde configuración, nunca inventados)."""
+    from app.config import settings
+    lineas = [
+        f"💳 Yape / Plin al número *{settings.PAGO_YAPE_NUMERO}* (a nombre de {settings.PAGO_TITULAR})",
+    ]
+    if settings.PAGO_BCP_CUENTA:
+        cci = f" · CCI {settings.PAGO_BCP_CCI}" if settings.PAGO_BCP_CCI else ""
+        lineas.append(f"🏦 Transferencia BCP: cuenta {settings.PAGO_BCP_CUENTA}{cci}")
+    lineas.append("💵 Efectivo contra entrega (previa coordinación)")
+    return "\n".join(lineas)
+
+
 TEMPLATE_METODOS_PAGO = (
     "Tu pedido #{pedido_id} fue registrado ({estado}).\n\n"
     "Métodos de pago disponibles:\n"

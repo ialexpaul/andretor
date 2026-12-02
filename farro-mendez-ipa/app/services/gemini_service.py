@@ -3,8 +3,11 @@
 Permite:
 1. Validar y normalizar solicitudes de compra en lenguaje natural.
 2. Analizar visualmente comprobantes de pago (Yape, Plin, Transferencias BCP).
+
+Usa el nuevo SDK google-genai (v2) en lugar del deprecated google.generativeai.
 """
 
+import asyncio
 import json
 import re
 from decimal import Decimal
@@ -15,25 +18,24 @@ from app.schemas.comprobante import ComprobanteAnalisisResult
 from app.utils.logger import logger
 
 try:
-    import google.generativeai as genai
+    from google import genai as genai_sdk
     _GENAI_AVAILABLE = True
 except ImportError:
     _GENAI_AVAILABLE = False
 
 
-def _configurar_gemini() -> bool:
-    """Configura la API key de Gemini si está disponible y es válida."""
+def _get_genai_client():
+    """Retorna un cliente google-genai v2 configurado con la API key."""
     if not _GENAI_AVAILABLE:
-        return False
+        return None
     key = settings.GEMINI_API_KEY
     if not key or "TU_GEMINI" in key:
-        return False
+        return None
     try:
-        genai.configure(api_key=key)
-        return True
+        return genai_sdk.Client(api_key=key)
     except Exception as exc:
-        logger.error(f"Error al configurar Google Gemini: {exc}")
-        return False
+        logger.error(f"Error al inicializar google-genai client: {exc}")
+        return None
 
 
 async def validar_solicitud(texto: str) -> ValidacionSolicitudResult:
@@ -51,7 +53,8 @@ async def validar_solicitud(texto: str) -> ValidacionSolicitudResult:
         )
 
     # Si hay clave real de Gemini, invocar al modelo generativo
-    if _configurar_gemini():
+    client = _get_genai_client()
+    if client:
         prompt = (
             "Eres un asistente de ventas para un minimarket y tienda de instrumentos. "
             "Analiza el siguiente mensaje de WhatsApp y responde EXCLUSIVAMENTE un objeto JSON "
@@ -65,10 +68,10 @@ async def validar_solicitud(texto: str) -> ValidacionSolicitudResult:
             f'Mensaje del cliente: "{texto_limpio}"'
         )
         try:
-            model = genai.GenerativeModel(settings.GEMINI_MODEL)
-            response = await asyncio.wait_for(
-                model.generate_content_async(prompt),
-                timeout=4.0
+            response = await asyncio.to_thread(
+                client.models.generate_content,
+                model=settings.GEMINI_MODEL,
+                contents=prompt,
             )
             raw_text = response.text or ""
             match = re.search(r"\{[\s\S]*\}", raw_text)
@@ -143,7 +146,8 @@ async def analizar_comprobante(
 
     Extrae monto, número de operación y fecha de la transacción.
     """
-    if _configurar_gemini() and archivo_binario:
+    if _get_genai_client() and archivo_binario:
+        client = _get_genai_client()
         prompt = (
             "Este es un comprobante de pago bancario o billetera móvil (Yape, Plin o Transferencia). "
             "Devuelve ÚNICAMENTE un objeto JSON con las claves:\n"
@@ -153,14 +157,15 @@ async def analizar_comprobante(
             "Sin ningún texto ni markdown adicional."
         )
         try:
-            model = genai.GenerativeModel(settings.GEMINI_MODEL)
-            contents = [
-                {"mime_type": mime_type, "data": archivo_binario},
-                prompt
-            ]
-            response = await asyncio.wait_for(
-                model.generate_content_async(contents),
-                timeout=6.0
+            import base64
+            image_b64 = base64.b64encode(archivo_binario).decode("utf-8")
+            response = await asyncio.to_thread(
+                client.models.generate_content,
+                model=settings.GEMINI_MODEL,
+                contents=[
+                    {"inline_data": {"mime_type": mime_type, "data": image_b64}},
+                    prompt,
+                ],
             )
             raw_text = response.text or ""
             match = re.search(r"\{[\s\S]*\}", raw_text)

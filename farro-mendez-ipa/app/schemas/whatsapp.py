@@ -1,8 +1,17 @@
-"""Schemas Pydantic para la integración con WhatsApp Cloud API."""
+"""Schemas Pydantic para integración con WhatsApp — Meta Cloud API y Twilio.
+
+Soporta dos formatos de webhook entrante:
+  - Meta Cloud API: JSON con estructura entry[].changes[].value.messages[]
+  - Twilio WhatsApp: application/x-www-form-urlencoded (form data)
+"""
 
 from typing import Optional, List, Any, Dict
 from pydantic import BaseModel, Field, ConfigDict
 
+
+# ═══════════════════════════════════════════════════════════
+# SCHEMAS META CLOUD API
+# ═══════════════════════════════════════════════════════════
 
 class WhatsAppMetadata(BaseModel):
     display_phone_number: Optional[str] = None
@@ -78,22 +87,32 @@ class WhatsAppWebhookPayload(BaseModel):
     entry: List[WhatsAppEntry] = []
 
 
+# ═══════════════════════════════════════════════════════════
+# SCHEMA NORMALIZADO (común a Meta y Twilio)
+# ═══════════════════════════════════════════════════════════
+
 class MensajeWhatsAppNormalizado(BaseModel):
     """Estructura normalizada y desacoplada del mensaje entrante."""
     telefono: str
     texto: str = ""
     tipo: str = "text"
     media_id: Optional[str] = None
+    imagen_b64: Optional[str] = None   # captura adjunta (base64 o data-URL), p. ej. desde el chat web
     message_id: str = ""
     phone_number_id: Optional[str] = None
     timestamp: Optional[str] = None
     raw_payload: Optional[Dict[str, Any]] = None
+    proveedor: str = "meta"   # "meta" | "twilio"
 
+
+# ═══════════════════════════════════════════════════════════
+# EXTRACTOR META CLOUD API (JSON Webhook)
+# ═══════════════════════════════════════════════════════════
 
 def extraer_mensaje_normalizado(payload: dict) -> Optional[MensajeWhatsAppNormalizado]:
-    """Extrae y normaliza los datos relevantes del webhook de WhatsApp.
+    """Extrae y normaliza los datos del webhook de Meta WhatsApp Cloud API.
 
-    Soporta mensajes de texto, imágenes, documentos (PDF) y botones interactivos.
+    Soporta: texto, imagen, documento, botón interactivo y list reply.
     """
     try:
         entries = payload.get("entry", [])
@@ -141,7 +160,69 @@ def extraer_mensaje_normalizado(payload: dict) -> Optional[MensajeWhatsAppNormal
             message_id=str(msg.get("id", "")),
             phone_number_id=str(meta.get("phone_number_id", "")) if meta else None,
             timestamp=str(msg.get("timestamp", "")),
-            raw_payload=payload
+            raw_payload=payload,
+            proveedor="meta"
+        )
+    except Exception:
+        return None
+
+
+# ═══════════════════════════════════════════════════════════
+# EXTRACTOR TWILIO (Form-data Webhook)
+# ═══════════════════════════════════════════════════════════
+
+def extraer_mensaje_twilio(form: dict) -> Optional[MensajeWhatsAppNormalizado]:
+    """Extrae y normaliza los datos del webhook de Twilio WhatsApp.
+
+    Twilio envía application/x-www-form-urlencoded con los campos:
+      - From:        whatsapp:+51987654321  (número del cliente)
+      - To:          whatsapp:+14155238886  (número Twilio)
+      - Body:        texto del mensaje
+      - MessageSid:  identificador único del mensaje
+      - NumMedia:    cantidad de archivos multimedia adjuntos
+      - MediaUrl0:   URL del primer archivo multimedia (si existe)
+      - MediaContentType0: tipo MIME del archivo
+    """
+    try:
+        from_raw = form.get("From", "")          # "whatsapp:+51987654321"
+        body     = form.get("Body", "").strip()
+        msg_sid  = form.get("MessageSid", "")
+        to_raw   = form.get("To", "")
+        num_media = int(form.get("NumMedia", 0))
+
+        # Normalizar el número de teléfono (quitar prefijo "whatsapp:")
+        telefono = from_raw.replace("whatsapp:", "").strip()
+
+        # Determinar tipo y contenido
+        tipo = "text"
+        media_id = None
+
+        if num_media > 0:
+            media_url  = form.get("MediaUrl0", "")
+            media_type = form.get("MediaContentType0", "")
+            if "image" in media_type:
+                tipo = "image"
+            elif "pdf" in media_type or "document" in media_type:
+                tipo = "document"
+            else:
+                tipo = "media"
+            media_id = media_url   # En Twilio la "URL" es el media_id para descargar
+            if not body:
+                body = f"Comprobante adjunto ({media_type})"
+
+        if not telefono:
+            return None
+
+        return MensajeWhatsAppNormalizado(
+            telefono=telefono,
+            texto=body,
+            tipo=tipo,
+            media_id=media_id,
+            message_id=msg_sid,
+            phone_number_id=to_raw.replace("whatsapp:", ""),
+            timestamp=None,
+            raw_payload=dict(form),
+            proveedor="twilio"
         )
     except Exception:
         return None

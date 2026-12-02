@@ -1,0 +1,1049 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Costos - Análisis financiero IPA</title><style>body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.45;max-width:900px;margin:30px auto;color:#222}h1{font-size:20pt}h2{font-size:15pt;margin-top:26px}h3{font-size:12.5pt}table{border-collapse:collapse;width:100%;margin:10px 0}th,td{border:1px solid #888;padding:5px 8px;font-size:10pt;vertical-align:top;text-align:left}th{background:#d9e2f3}hr{border:0;border-top:1px solid #ccc}</style></head><body><h1>Costos — Análisis financiero de la Plataforma IPA</h1>
+<p><strong>TCO, ROI, Retorno (periodo de recuperación) y VAN</strong></p>
+<p>FARRO MENDEZ CORPORATION S.A.C. · Plataforma IPA multi-minimarket · Despliegue propuesto en AWS, región us-east-1 (N. Virginia)</p>
+<hr />
+<h2>1. Objetivo y alcance</h2>
+<p>Este análisis responde una pregunta de decisión: <strong>¿se justifica económicamente invertir en la Plataforma IPA y desplegarla en la nube?</strong> Para responderla se documentan cuatro indicadores, cada uno en su propia sección:</p>
+<table>
+<thead>
+<tr>
+<th>Indicador</th>
+<th>Sección</th>
+<th>Qué responde</th>
+<th>Criterio de decisión</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>TCO</strong> (costo total de propiedad)</td>
+<td>4</td>
+<td>¿Cuánto cuesta tener y operar la solución?</td>
+<td>Menor es mejor, a igual funcionalidad</td>
+</tr>
+<tr>
+<td><strong>ROI</strong> (retorno de la inversión)</td>
+<td>6</td>
+<td>¿Cuánto se gana por cada sol invertido?</td>
+<td>ROI mayor a 0 %</td>
+</tr>
+<tr>
+<td><strong>Retorno</strong> (periodo de recuperación)</td>
+<td>7</td>
+<td>¿En cuántos meses se recupera lo invertido?</td>
+<td>Menor al horizonte de 36 meses</td>
+</tr>
+<tr>
+<td><strong>VAN</strong> (valor actual neto)</td>
+<td>8</td>
+<td>¿Cuánto valor genera la inversión, considerando el valor del dinero en el tiempo?</td>
+<td>VAN mayor a 0</td>
+</tr>
+</tbody>
+</table>
+<p>Se evalúan dos modelos: <strong>(A) un solo minimarket</strong> (el caso del cliente actual) y <strong>(B) plataforma para varios minimarkets</strong> (modelo SaaS), que es el escalado que el proyecto implementa con el campo <code>minimarket_id</code>. Todas las cifras son <strong>referenciales</strong>: se apoyan en datos medidos del proyecto, en precios de lista de AWS y en supuestos declarados en la sección 3. Los montos están en soles (S/) salvo que se indique US$.</p>
+<h2>2. Resumen de resultados</h2>
+<p>Los cuatro indicadores para los escenarios principales (horizonte de 3 años, tasa de 12 %, inversión inicial de S/ 8,000):</p>
+<table>
+<thead>
+<tr>
+<th>Escenario</th>
+<th>TCO mensual</th>
+<th>TCO a 3 años</th>
+<th>ROI a 3 años</th>
+<th>Retorno</th>
+<th>VAN</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 minimarket, variante económica</td>
+<td>S/ 193</td>
+<td>S/ 14,962</td>
+<td>−124 %</td>
+<td>No se recupera</td>
+<td>−S/ 9,563</td>
+</tr>
+<tr>
+<td>1 minimarket, variante completa</td>
+<td>S/ 451</td>
+<td>S/ 24,243</td>
+<td>−240 %</td>
+<td>No se recupera</td>
+<td>−S/ 16,993</td>
+</tr>
+<tr>
+<td>Plataforma de 5 minimarkets, económica</td>
+<td>S/ 322</td>
+<td>S/ 19,585</td>
+<td>+93 %</td>
+<td>18.7 meses</td>
+<td>+S/ 4,341</td>
+</tr>
+<tr>
+<td>Plataforma de 10 minimarkets, económica</td>
+<td>S/ 482</td>
+<td>S/ 25,363</td>
+<td>+358 %</td>
+<td>7.9 meses</td>
+<td>+S/ 21,332</td>
+</tr>
+<tr>
+<td>Plataforma de 6 minimarkets, completa</td>
+<td>S/ 612</td>
+<td>S/ 30,021</td>
+<td>+30 %</td>
+<td>27.7 meses</td>
+<td>+S/ 309</td>
+</tr>
+<tr>
+<td>Plataforma de 10 minimarkets, completa</td>
+<td>S/ 740</td>
+<td>S/ 34,644</td>
+<td>+242 %</td>
+<td>10.5 meses</td>
+<td>+S/ 13,902</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Conclusión en una línea:</strong> con un solo minimarket de 45 pedidos al mes la inversión no se recupera; como plataforma multi-minimarket sí, desde 4 minimarkets en la variante económica y desde 6 en la completa.</p>
+<h2>3. Metodología y supuestos</h2>
+<p><strong>3.1 Horizonte y tasa.</strong> Se usa un horizonte de <strong>3 años</strong> (36 meses), plazo razonable para una solución cuyo stack (modelos de lenguaje y servicios en la nube) cambia con rapidez. Los flujos se descuentan a una tasa de <strong>12 % anual</strong>, que representa el costo de oportunidad del capital de una pequeña empresa. No se considera valor residual.</p>
+<p><strong>3.2 Supuestos y justificación.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Supuesto</th>
+<th>Valor</th>
+<th>Justificación</th>
+<th>Origen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pedidos por minimarket</td>
+<td>45 al mes</td>
+<td>Punto medio del rango observado (40 a 50)</td>
+<td>Diagnóstico AS-IS</td>
+</tr>
+<tr>
+<td>Costo horario del vendedor</td>
+<td>S/ 9.05</td>
+<td>Remuneración base del rol</td>
+<td>Diagnóstico AS-IS</td>
+</tr>
+<tr>
+<td>Trabajo efectivo por caso</td>
+<td>16.30 min</td>
+<td>Tiempo activo real, sin esperas</td>
+<td>Diagnóstico AS-IS</td>
+</tr>
+<tr>
+<td>Reprocesos</td>
+<td>35 %</td>
+<td>Pedidos que se rehacen por errores</td>
+<td>Diagnóstico AS-IS</td>
+</tr>
+<tr>
+<td>Tiempo TO-BE por caso</td>
+<td>30 s</td>
+<td>Meta del diseño del proceso</td>
+<td>Meta (no medida de punta a punta)</td>
+</tr>
+<tr>
+<td>Revisión humana en TO-BE</td>
+<td>10 % de los casos × 10 min</td>
+<td>Casos que escalan a un asesor</td>
+<td>Supuesto prudente</td>
+</tr>
+<tr>
+<td>Costo del modelo de lenguaje</td>
+<td>US$ 0.0012 por traza</td>
+<td>Promedio de 16 trazas reales</td>
+<td>Medido en LangSmith</td>
+</tr>
+<tr>
+<td>Turnos por pedido</td>
+<td>10</td>
+<td>Conversación típica: consulta, compra y pago</td>
+<td>Supuesto</td>
+</tr>
+<tr>
+<td>Tipo de cambio</td>
+<td>S/ 3.75 por US$</td>
+<td>Convierte los costos en dólares</td>
+<td>Supuesto</td>
+</tr>
+<tr>
+<td>Tasa de descuento</td>
+<td>12 % anual</td>
+<td>Costo de oportunidad de una pyme</td>
+<td>Supuesto (validar con el docente)</td>
+</tr>
+<tr>
+<td>Inversión inicial</td>
+<td>S/ 8,000</td>
+<td>320 horas de desarrollo (4 integrantes × 80 h) a S/ 25 por hora</td>
+<td>Costo de oportunidad, no es un desembolso</td>
+</tr>
+<tr>
+<td>Precio del servicio</td>
+<td>S/ 150 por minimarket al mes</td>
+<td>Precio comercial supuesto; se analiza su sensibilidad</td>
+<td>Supuesto</td>
+</tr>
+<tr>
+<td>Ventas recuperadas</td>
+<td>S/ 90 al mes</td>
+<td>4.5 pedidos adicionales × ticket S/ 80 × margen 25 %</td>
+<td>Supuesto (solo escenario B1)</td>
+</tr>
+<tr>
+<td>Precios de AWS</td>
+<td>Lista de us-east-1</td>
+<td>Consultada el 01/12/2026</td>
+<td>Fuente oficial</td>
+</tr>
+</tbody>
+</table>
+<p><strong>3.3 Inversión inicial.</strong> Es el esfuerzo de desarrollo: 320 horas valorizadas a S/ 25 por hora, es decir <strong>S/ 8,000</strong>. Es un costo de oportunidad (el tiempo del equipo), no un pago a terceros. Se incluye porque una evaluación financiera debe reflejar el costo real de construir la solución, y porque condiciona el periodo de recuperación. No incluye mantenimiento posterior, soporte ni comercialización.</p>
+<p><strong>3.4 Escenarios.</strong></p>
+<ul>
+<li><strong>A1 y A2 — un solo minimarket</strong> (45 pedidos al mes). A1: solo ahorro de mano de obra. A2: ahorro más ventas recuperadas (S/ 90 al mes).</li>
+<li><strong>B — plataforma SaaS</strong> con N minimarkets que pagan S/ 150 al mes cada uno. Costo variable por minimarket: <strong>S/ 32.1 al mes</strong> (Gemini más Twilio). Costos fijos compartidos (infraestructura y Supabase): <strong>S/ 161 al mes</strong> en la variante económica y <strong>S/ 419 al mes</strong> en la completa.</li>
+</ul>
+<h2>4. TCO — Costo total de propiedad</h2>
+<h3>4.1 Definición y justificación</h3>
+<p>El TCO es la suma de <strong>todos</strong> los costos de tener y operar la solución durante su vida útil: infraestructura, licencias, mensajería y modelo de lenguaje, más la inversión inicial. Se usa porque comparar solo el precio de la infraestructura subestima el costo real: en esta solución la base de datos, WhatsApp y el modelo de lenguaje no son parte de AWS pero son indispensables.</p>
+<p><strong>Fórmula:</strong> TCO a n meses = Inversión inicial + (costo mensual × n).</p>
+<h3>4.2 Variante completa en AWS (us-east-1)</h3>
+<table>
+<thead>
+<tr>
+<th>Servicio</th>
+<th>Precio unitario</th>
+<th>Consumo supuesto</th>
+<th>Mensual US$</th>
+<th>Anual US$</th>
+<th>Fuente</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ECS Fargate</td>
+<td>US$ 0.04048 por vCPU-hora y US$ 0.004445 por GB-hora</td>
+<td>0.5 vCPU, 1 GB, 730 h</td>
+<td>18.02</td>
+<td>216.24</td>
+<td>Lista AWS</td>
+</tr>
+<tr>
+<td>Application Load Balancer</td>
+<td>US$ 0.0225 por hora y US$ 0.008 por LCU-hora</td>
+<td>1 balanceador, 1 LCU</td>
+<td>22.27</td>
+<td>267.18</td>
+<td>Lista AWS</td>
+</tr>
+<tr>
+<td>NAT Gateway</td>
+<td>US$ 0.045 por hora y US$ 0.045 por GB</td>
+<td>1 NAT, 2 GB</td>
+<td>32.94</td>
+<td>395.28</td>
+<td>Documentación AWS</td>
+</tr>
+<tr>
+<td>AWS WAF</td>
+<td>US$ 5 por ACL, US$ 1 por regla, US$ 0.60 por millón de solicitudes</td>
+<td>1 ACL, 3 reglas</td>
+<td>8.03</td>
+<td>96.36</td>
+<td>Lista AWS</td>
+</tr>
+<tr>
+<td>Route 53</td>
+<td>US$ 0.50 por zona alojada</td>
+<td>1 zona</td>
+<td>1.00</td>
+<td>12.00</td>
+<td>Referencial</td>
+</tr>
+<tr>
+<td>Secrets Manager</td>
+<td>US$ 0.40 por secreto</td>
+<td>5 secretos</td>
+<td>2.00</td>
+<td>24.00</td>
+<td>Lista AWS</td>
+</tr>
+<tr>
+<td>CloudWatch</td>
+<td>US$ 0.50 por GB ingerido</td>
+<td>2 GB y 3 alarmas</td>
+<td>2.00</td>
+<td>24.00</td>
+<td>Lista AWS</td>
+</tr>
+<tr>
+<td>ECR</td>
+<td>US$ 0.10 por GB-mes</td>
+<td>5 GB</td>
+<td>0.50</td>
+<td>6.00</td>
+<td>Lista AWS</td>
+</tr>
+<tr>
+<td><strong>Subtotal AWS</strong></td>
+<td></td>
+<td></td>
+<td><strong>86.76</strong></td>
+<td><strong>1,041.06</strong></td>
+<td></td>
+</tr>
+<tr>
+<td>Supabase Pro</td>
+<td>US$ 25 al mes</td>
+<td>1 proyecto</td>
+<td>25.00</td>
+<td>300.00</td>
+<td>Referencial</td>
+</tr>
+<tr>
+<td>Twilio WhatsApp</td>
+<td>≈ US$ 0.005 por mensaje</td>
+<td>≈ 900 mensajes</td>
+<td>8.00</td>
+<td>96.00</td>
+<td>Supuesto</td>
+</tr>
+<tr>
+<td>Google Gemini API</td>
+<td>US$ 0.0012 por traza</td>
+<td>45 pedidos × 10 turnos</td>
+<td>0.56</td>
+<td>6.72</td>
+<td>Medido</td>
+</tr>
+<tr>
+<td><strong>TCO mensual</strong></td>
+<td></td>
+<td></td>
+<td><strong>120.32</strong></td>
+<td><strong>1,443.78</strong></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Equivalente: <strong>S/ 451 al mes y S/ 5,414 al año</strong> (a S/ 3.75 por US$).</p>
+<h3>4.3 Variante económica (servidor pequeño con Docker)</h3>
+<table>
+<thead>
+<tr>
+<th>Componente</th>
+<th>Mensual US$</th>
+<th>Anual US$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Servidor t4g.small con Docker (referencial)</td>
+<td>12.26</td>
+<td>147.17</td>
+</tr>
+<tr>
+<td>Disco de 20 GB</td>
+<td>1.60</td>
+<td>19.20</td>
+</tr>
+<tr>
+<td>Dirección IPv4 pública</td>
+<td>3.65</td>
+<td>43.80</td>
+</tr>
+<tr>
+<td>ECR</td>
+<td>0.50</td>
+<td>6.00</td>
+</tr>
+<tr>
+<td><strong>Subtotal infraestructura</strong></td>
+<td><strong>18.01</strong></td>
+<td><strong>216.17</strong></td>
+</tr>
+<tr>
+<td>Supabase Pro + Twilio + Gemini</td>
+<td>33.56</td>
+<td>402.72</td>
+</tr>
+<tr>
+<td><strong>TCO mensual</strong></td>
+<td><strong>51.57</strong></td>
+<td><strong>618.87</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Equivalente: <strong>S/ 193 al mes y S/ 2,321 al año</strong>.</p>
+<h3>4.4 TCO a 3 años, con la inversión inicial (un minimarket)</h3>
+<table>
+<thead>
+<tr>
+<th>Variante</th>
+<th>Costo operativo a 36 meses</th>
+<th>Inversión inicial</th>
+<th><strong>TCO a 3 años</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Completa</td>
+<td>S/ 16,243</td>
+<td>S/ 8,000</td>
+<td><strong>S/ 24,243</strong></td>
+</tr>
+<tr>
+<td>Económica</td>
+<td>S/ 6,962</td>
+<td>S/ 8,000</td>
+<td><strong>S/ 14,962</strong></td>
+</tr>
+</tbody>
+</table>
+<h3>4.5 TCO de la plataforma (varios minimarkets)</h3>
+<p>El TCO mensual de la plataforma es el costo fijo más el costo variable de cada minimarket: <strong>TCO mensual = fijo + N × S/ 32.1</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Variante</th>
+<th>N</th>
+<th>TCO mensual</th>
+<th>TCO anual</th>
+<th>TCO a 3 años (con inversión)</th>
+<th>TCO por minimarket al mes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Económica</td>
+<td>5</td>
+<td>S/ 322</td>
+<td>S/ 3,862</td>
+<td>S/ 19,585</td>
+<td>S/ 64</td>
+</tr>
+<tr>
+<td>Económica</td>
+<td>10</td>
+<td>S/ 482</td>
+<td>S/ 5,788</td>
+<td>S/ 25,363</td>
+<td>S/ 48</td>
+</tr>
+<tr>
+<td>Completa</td>
+<td>6</td>
+<td>S/ 612</td>
+<td>S/ 7,340</td>
+<td>S/ 30,021</td>
+<td>S/ 102</td>
+</tr>
+<tr>
+<td>Completa</td>
+<td>10</td>
+<td>S/ 740</td>
+<td>S/ 8,881</td>
+<td>S/ 34,644</td>
+<td>S/ 74</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Lectura:</strong> el costo por minimarket baja a medida que se suman clientes, porque la infraestructura es compartida. Esa economía de escala es la base del caso de negocio.</p>
+<h3>4.6 Justificación de las decisiones de diseño</h3>
+<ul>
+<li><strong>ECS Fargate:</strong> evita administrar servidores y escala sin cambios de código. Se dimensiona en 0.5 vCPU y 1 GB porque la API pasa casi todo su tiempo esperando respuestas externas (Gemini, Supabase), no calculando.</li>
+<li><strong>Application Load Balancer y WAF:</strong> dan terminación TLS, un único punto de entrada y filtrado de tráfico malicioso; habilitan la seguridad de un webhook público.</li>
+<li><strong>NAT Gateway:</strong> permite que la API, en subred privada, llame a Gemini, Supabase y Twilio sin exponerse. Es el componente más caro (38 % del subtotal AWS) y por eso existe la variante económica.</li>
+<li><strong>Secrets Manager:</strong> guarda las claves fuera del código, lo que cumple el principio de seguridad del proyecto.</li>
+<li><strong>Supabase Pro en lugar del plan gratuito:</strong> el plan gratuito pausa el proyecto tras días sin uso, algo que ya ocurrió durante el desarrollo y que dejaría al bot fuera de servicio.</li>
+</ul>
+<h2>5. Beneficios (base para ROI, Retorno y VAN)</h2>
+<h3>5.1 Ahorro de mano de obra (un minimarket)</h3>
+<table>
+<thead>
+<tr>
+<th>Concepto</th>
+<th>Cálculo</th>
+<th>Resultado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Costo AS-IS por caso (trabajo efectivo)</td>
+<td>16.30 min ÷ 60 × S/ 9.05</td>
+<td>S/ 2.4586</td>
+</tr>
+<tr>
+<td>Costo AS-IS con 35 % de reprocesos</td>
+<td>S/ 2.4586 × 1.35</td>
+<td>S/ 3.3191</td>
+</tr>
+<tr>
+<td>Costo AS-IS mensual</td>
+<td>S/ 3.3191 × 45</td>
+<td><strong>S/ 149.36</strong></td>
+</tr>
+<tr>
+<td>Costo TO-BE por caso</td>
+<td>0.5 min ÷ 60 × S/ 9.05</td>
+<td>S/ 0.0754</td>
+</tr>
+<tr>
+<td>Costo TO-BE mensual</td>
+<td>S/ 0.0754 × 45</td>
+<td>S/ 3.39</td>
+</tr>
+<tr>
+<td>Revisión humana de escalamientos</td>
+<td>45 × 10 % × 10 min ÷ 60 × S/ 9.05</td>
+<td>S/ 6.79</td>
+</tr>
+<tr>
+<td><strong>Ahorro mensual</strong></td>
+<td>149.36 − 3.39 − 6.79</td>
+<td><strong>S/ 139.18</strong></td>
+</tr>
+<tr>
+<td><strong>Ahorro anual</strong></td>
+<td>139.18 × 12</td>
+<td><strong>S/ 1,670</strong></td>
+</tr>
+</tbody>
+</table>
+<h3>5.2 Beneficios no monetizados</h3>
+<p>No entran en los indicadores, pero son parte del valor: el tiempo de respuesta pasa de <strong>1.56 horas a segundos</strong> (latencia por turno medida en LangSmith: mediana de 5.0 s y percentil 99 de 15.0 s); la atención es continua; se eliminan errores de transcripción y duplicados gracias a la validación y a la clave de idempotencia; y cada decisión queda trazada.</p>
+<h3>5.3 Margen en el modelo de plataforma</h3>
+<p>Cada minimarket genera S/ 150 al mes y cuesta S/ 32.1 en costos variables, es decir <strong>S/ 117.9 de contribución</strong>. El margen mensual de la plataforma es: <strong>N × 117.9 − costo fijo</strong>.</p>
+<h2>6. ROI — Retorno de la inversión</h2>
+<h3>6.1 Definición y justificación</h3>
+<p>El ROI mide cuánta ganancia neta se obtiene por cada sol invertido durante el horizonte. Se incluye porque es el indicador más usado para comunicar la rentabilidad. Su limitación es que <strong>no considera el valor del dinero en el tiempo</strong>, por eso se complementa con el VAN.</p>
+<p><strong>Fórmula:</strong> ROI a 3 años = (3 × F − I₀) ÷ I₀</p>
+<p>donde F es el flujo neto anual (beneficios menos costos de operación, ×12) e I₀ la inversión inicial (S/ 8,000).</p>
+<h3>6.2 Cálculo — un solo minimarket</h3>
+<table>
+<thead>
+<tr>
+<th>Variante</th>
+<th>Escenario</th>
+<th>Neto al mes</th>
+<th>F (neto al año)</th>
+<th>Cálculo</th>
+<th><strong>ROI</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Económica</td>
+<td>A1: solo mano de obra</td>
+<td>−S/ 54.2</td>
+<td>−S/ 651</td>
+<td>(3 × −651 − 8,000) ÷ 8,000</td>
+<td><strong>−124 %</strong></td>
+</tr>
+<tr>
+<td>Económica</td>
+<td>A2: + ventas recuperadas</td>
+<td>+S/ 35.8</td>
+<td>+S/ 429</td>
+<td>(3 × 429 − 8,000) ÷ 8,000</td>
+<td><strong>−84 %</strong></td>
+</tr>
+<tr>
+<td>Completa</td>
+<td>A1: solo mano de obra</td>
+<td>−S/ 312.0</td>
+<td>−S/ 3,744</td>
+<td>(3 × −3,744 − 8,000) ÷ 8,000</td>
+<td><strong>−240 %</strong></td>
+</tr>
+<tr>
+<td>Completa</td>
+<td>A2: + ventas recuperadas</td>
+<td>−S/ 222.0</td>
+<td>−S/ 2,664</td>
+<td>(3 × −2,664 − 8,000) ÷ 8,000</td>
+<td><strong>−200 %</strong></td>
+</tr>
+</tbody>
+</table>
+<h3>6.3 Cálculo — plataforma de varios minimarkets</h3>
+<p>Ejemplo (económica, N = 5): margen = 5 × 117.9 − 161.3 = S/ 428.2 al mes; F = 428.2 × 12 = S/ 5,138; <strong>ROI = (3 × 5,138 − 8,000) ÷ 8,000 = +93 %</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Variante</th>
+<th>N</th>
+<th>Margen al mes</th>
+<th>F (neto al año)</th>
+<th><strong>ROI a 3 años</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Económica</td>
+<td>2</td>
+<td>S/ 74</td>
+<td>S/ 894</td>
+<td>−66 %</td>
+</tr>
+<tr>
+<td>Económica</td>
+<td>3</td>
+<td>S/ 192</td>
+<td>S/ 2,309</td>
+<td>−13 %</td>
+</tr>
+<tr>
+<td>Económica</td>
+<td>4</td>
+<td>S/ 310</td>
+<td>S/ 3,724</td>
+<td>+40 %</td>
+</tr>
+<tr>
+<td>Económica</td>
+<td>5</td>
+<td>S/ 428</td>
+<td>S/ 5,138</td>
+<td>+93 %</td>
+</tr>
+<tr>
+<td>Económica</td>
+<td>10</td>
+<td>S/ 1,018</td>
+<td>S/ 12,212</td>
+<td>+358 %</td>
+</tr>
+<tr>
+<td>Económica</td>
+<td>20</td>
+<td>S/ 2,197</td>
+<td>S/ 26,360</td>
+<td>+889 %</td>
+</tr>
+<tr>
+<td>Completa</td>
+<td>5</td>
+<td>S/ 170</td>
+<td>S/ 2,045</td>
+<td>−23 %</td>
+</tr>
+<tr>
+<td>Completa</td>
+<td>6</td>
+<td>S/ 288</td>
+<td>S/ 3,460</td>
+<td>+30 %</td>
+</tr>
+<tr>
+<td>Completa</td>
+<td>10</td>
+<td>S/ 760</td>
+<td>S/ 9,119</td>
+<td>+242 %</td>
+</tr>
+<tr>
+<td>Completa</td>
+<td>20</td>
+<td>S/ 1,939</td>
+<td>S/ 23,267</td>
+<td>+773 %</td>
+</tr>
+</tbody>
+</table>
+<h3>6.4 Interpretación</h3>
+<p>Con un solo minimarket el ROI es negativo en todos los escenarios: <strong>no se recupera la inversión</strong>. Como plataforma, el ROI pasa a ser positivo desde 4 minimarkets (económica) y desde 6 (completa), y crece rápido porque cada minimarket adicional aporta casi todo su ingreso como margen.</p>
+<h2>7. Retorno — Periodo de recuperación (payback)</h2>
+<h3>7.1 Definición y justificación</h3>
+<p>El periodo de recuperación indica <strong>en cuántos meses el margen acumulado iguala la inversión inicial</strong>. Se usa porque una pyme necesita saber cuándo recupera su dinero, no solo si lo recupera. Se calcula en su forma simple (sin descontar) y se compara contra el horizonte de 36 meses.</p>
+<p><strong>Fórmula:</strong> Retorno (meses) = Inversión inicial ÷ margen mensual</p>
+<h3>7.2 Cálculo — un solo minimarket</h3>
+<p>El margen mensual es negativo o casi nulo, por lo que la inversión no se recupera dentro del horizonte:</p>
+<table>
+<thead>
+<tr>
+<th>Variante</th>
+<th>Escenario</th>
+<th>Margen mensual</th>
+<th>Retorno</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Económica</td>
+<td>A1</td>
+<td>−S/ 54.2</td>
+<td>No se recupera</td>
+</tr>
+<tr>
+<td>Económica</td>
+<td>A2</td>
+<td>+S/ 35.8</td>
+<td>8,000 ÷ 35.8 = 224 meses (fuera del horizonte)</td>
+</tr>
+<tr>
+<td>Completa</td>
+<td>A1 y A2</td>
+<td>negativo</td>
+<td>No se recupera</td>
+</tr>
+</tbody>
+</table>
+<h3>7.3 Cálculo — plataforma de varios minimarkets</h3>
+<p>Ejemplo (económica, N = 5): <strong>Retorno = 8,000 ÷ 428.2 = 18.7 meses</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Variante</th>
+<th>N</th>
+<th>Margen al mes</th>
+<th><strong>Retorno (meses)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Económica</td>
+<td>2</td>
+<td>S/ 74</td>
+<td>107.4</td>
+</tr>
+<tr>
+<td>Económica</td>
+<td>3</td>
+<td>S/ 192</td>
+<td>41.6</td>
+</tr>
+<tr>
+<td>Económica</td>
+<td>4</td>
+<td>S/ 310</td>
+<td>25.8</td>
+</tr>
+<tr>
+<td>Económica</td>
+<td>5</td>
+<td>S/ 428</td>
+<td>18.7</td>
+</tr>
+<tr>
+<td>Económica</td>
+<td>10</td>
+<td>S/ 1,018</td>
+<td>7.9</td>
+</tr>
+<tr>
+<td>Económica</td>
+<td>20</td>
+<td>S/ 2,197</td>
+<td>3.6</td>
+</tr>
+<tr>
+<td>Completa</td>
+<td>5</td>
+<td>S/ 170</td>
+<td>46.9</td>
+</tr>
+<tr>
+<td>Completa</td>
+<td>6</td>
+<td>S/ 288</td>
+<td>27.7</td>
+</tr>
+<tr>
+<td>Completa</td>
+<td>10</td>
+<td>S/ 760</td>
+<td>10.5</td>
+</tr>
+<tr>
+<td>Completa</td>
+<td>20</td>
+<td>S/ 1,939</td>
+<td>4.1</td>
+</tr>
+</tbody>
+</table>
+<h3>7.4 Puntos de equilibrio</h3>
+<table>
+<thead>
+<tr>
+<th>Variante</th>
+<th>Cubre los costos mensuales</th>
+<th>Recupera la inversión en 36 meses o menos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Económica</td>
+<td>1.4 minimarkets (2)</td>
+<td>3.3 minimarkets (4)</td>
+</tr>
+<tr>
+<td>Completa</td>
+<td>3.6 minimarkets (4)</td>
+<td>5.4 minimarkets (6)</td>
+</tr>
+</tbody>
+</table>
+<h3>7.5 Interpretación</h3>
+<p>La variante económica cubre sus costos con <strong>2 minimarkets</strong> y recupera la inversión dentro de 3 años con <strong>4</strong>; con 5 lo hace en 18.7 meses. La variante completa necesita <strong>6</strong> para recuperarla dentro del horizonte, porque su costo fijo es 2.6 veces mayor.</p>
+<h2>8. VAN — Valor actual neto</h2>
+<h3>8.1 Definición y justificación</h3>
+<p>El VAN convierte los flujos futuros a su valor de hoy, descontándolos a la tasa de 12 %, y les resta la inversión. Es el indicador más completo porque <strong>sí considera el valor del dinero en el tiempo</strong>: un sol que se recibe en el año 3 vale menos que uno de hoy. La regla es: si el VAN es mayor a cero, la inversión crea valor.</p>
+<p><strong>Fórmula:</strong> VAN = −I₀ + F ÷ (1 + r) + F ÷ (1 + r)² + F ÷ (1 + r)³</p>
+<p>Con r = 12 %, esto equivale a <strong>VAN = −I₀ + F × 2.4018</strong>, donde 2.4018 es el factor de anualidad a 3 años.</p>
+<h3>8.2 Cálculo paso a paso — dos ejemplos</h3>
+<p><strong>Plataforma económica con 5 minimarkets (F = S/ 5,138.4 al año):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Año</th>
+<th>Flujo</th>
+<th>Factor de descuento</th>
+<th>Valor presente</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>−S/ 8,000.0</td>
+<td>1.0000</td>
+<td>−S/ 8,000.0</td>
+</tr>
+<tr>
+<td>1</td>
+<td>S/ 5,138.4</td>
+<td>1 ÷ 1.12 = 0.8929</td>
+<td>S/ 4,587.8</td>
+</tr>
+<tr>
+<td>2</td>
+<td>S/ 5,138.4</td>
+<td>1 ÷ 1.2544 = 0.7972</td>
+<td>S/ 4,096.3</td>
+</tr>
+<tr>
+<td>3</td>
+<td>S/ 5,138.4</td>
+<td>1 ÷ 1.4049 = 0.7118</td>
+<td>S/ 3,657.4</td>
+</tr>
+<tr>
+<td><strong>VAN</strong></td>
+<td></td>
+<td></td>
+<td><strong>+S/ 4,341.5</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Un solo minimarket, variante económica, solo mano de obra (F = −S/ 650.7 al año):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Año</th>
+<th>Flujo</th>
+<th>Valor presente</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>−S/ 8,000.0</td>
+<td>−S/ 8,000.0</td>
+</tr>
+<tr>
+<td>1</td>
+<td>−S/ 650.7</td>
+<td>−S/ 581.0</td>
+</tr>
+<tr>
+<td>2</td>
+<td>−S/ 650.7</td>
+<td>−S/ 518.7</td>
+</tr>
+<tr>
+<td>3</td>
+<td>−S/ 650.7</td>
+<td>−S/ 463.1</td>
+</tr>
+<tr>
+<td><strong>VAN</strong></td>
+<td></td>
+<td><strong>−S/ 9,562.8</strong></td>
+</tr>
+</tbody>
+</table>
+<h3>8.3 Resultados</h3>
+<table>
+<thead>
+<tr>
+<th>Escenario</th>
+<th>F (neto al año)</th>
+<th><strong>VAN a 3 años</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 minimarket, económica, A1</td>
+<td>−S/ 651</td>
+<td>−S/ 9,563</td>
+</tr>
+<tr>
+<td>1 minimarket, económica, A2</td>
+<td>+S/ 429</td>
+<td>−S/ 6,969</td>
+</tr>
+<tr>
+<td>1 minimarket, completa, A1</td>
+<td>−S/ 3,744</td>
+<td>−S/ 16,993</td>
+</tr>
+<tr>
+<td>1 minimarket, completa, A2</td>
+<td>−S/ 2,664</td>
+<td>−S/ 14,399</td>
+</tr>
+<tr>
+<td>Plataforma económica, N = 3</td>
+<td>S/ 2,309</td>
+<td>−S/ 2,455</td>
+</tr>
+<tr>
+<td>Plataforma económica, N = 4</td>
+<td>S/ 3,724</td>
+<td>+S/ 943</td>
+</tr>
+<tr>
+<td>Plataforma económica, N = 5</td>
+<td>S/ 5,138</td>
+<td>+S/ 4,341</td>
+</tr>
+<tr>
+<td>Plataforma económica, N = 10</td>
+<td>S/ 12,212</td>
+<td>+S/ 21,332</td>
+</tr>
+<tr>
+<td>Plataforma económica, N = 20</td>
+<td>S/ 26,360</td>
+<td>+S/ 55,313</td>
+</tr>
+<tr>
+<td>Plataforma completa, N = 5</td>
+<td>S/ 2,045</td>
+<td>−S/ 3,088</td>
+</tr>
+<tr>
+<td>Plataforma completa, N = 6</td>
+<td>S/ 3,460</td>
+<td>+S/ 309</td>
+</tr>
+<tr>
+<td>Plataforma completa, N = 10</td>
+<td>S/ 9,119</td>
+<td>+S/ 13,902</td>
+</tr>
+<tr>
+<td>Plataforma completa, N = 20</td>
+<td>S/ 23,267</td>
+<td>+S/ 47,883</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Punto donde el VAN es cero:</strong> 3.7 minimarkets en la variante económica y 5.9 en la completa. Es decir, hacen falta <strong>4</strong> y <strong>6</strong> minimarkets respectivamente para que el VAN sea positivo.</p>
+<h3>8.4 Interpretación</h3>
+<p>El VAN es negativo para un solo minimarket (se destruye valor) y positivo a partir de 4 minimarkets en la variante económica. La diferencia con la variante completa (6 minimarkets) es el costo de la infraestructura de producción: balanceador, WAF, NAT y Fargate suman US$ 69 al mes más que el servidor económico.</p>
+<h2>9. Análisis de sensibilidad (variante económica)</h2>
+<p><strong>9.1 Precio por minimarket</strong> (VAN a 3 años y retorno):</p>
+<table>
+<thead>
+<tr>
+<th>Precio al mes</th>
+<th>N = 3</th>
+<th>N = 5</th>
+<th>N = 10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S/ 100</td>
+<td>−S/ 6,778 (189 meses)</td>
+<td>−S/ 2,864 (44.9 meses)</td>
+<td>+S/ 6,921 (15.5 meses)</td>
+</tr>
+<tr>
+<td>S/ 150</td>
+<td>−S/ 2,455 (41.6 meses)</td>
+<td>+S/ 4,341 (18.7 meses)</td>
+<td>+S/ 21,332 (7.9 meses)</td>
+</tr>
+<tr>
+<td>S/ 200</td>
+<td>+S/ 1,869 (23.4 meses)</td>
+<td>+S/ 11,547 (11.8 meses)</td>
+<td>+S/ 35,743 (5.3 meses)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>9.2 Tasa de descuento</strong> (VAN con precio de S/ 150):</p>
+<table>
+<thead>
+<tr>
+<th>Tasa</th>
+<th>N = 5</th>
+<th>N = 10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8 %</td>
+<td>+S/ 5,242</td>
+<td>+S/ 23,472</td>
+</tr>
+<tr>
+<td>12 %</td>
+<td>+S/ 4,341</td>
+<td>+S/ 21,332</td>
+</tr>
+<tr>
+<td>15 %</td>
+<td>+S/ 3,732</td>
+<td>+S/ 19,884</td>
+</tr>
+</tbody>
+</table>
+<p><strong>9.3 Tipo de cambio</strong> (N = 5): a S/ 3.50 el VAN es +S/ 4,960; a S/ 3.75, +S/ 4,341; a S/ 4.00, +S/ 3,723.</p>
+<p><strong>9.4 Lectura.</strong> El signo del VAN no cambia con la tasa ni con el tipo de cambio en los rangos evaluados. Las variables que más pesan son el <strong>número de minimarkets</strong> y el <strong>precio</strong>: con 5 minimarkets la inversión es rentable a S/ 150 o más, pero no a S/ 100.</p>
+<h2>10. Interpretación integrada y recomendación</h2>
+<ol>
+<li><strong>Para un solo minimarket, la inversión no se justifica solo por el ahorro de personal.</strong> Los cuatro indicadores lo confirman (ROI negativo, sin recuperación, VAN negativo). Cada caso cuesta apenas S/ 2.46 en trabajo efectivo, por lo que el beneficio no puede venir solo del ahorro. Su valor real está en la calidad del servicio y en las ventas que hoy se pierden por esperar horas, que aquí se modelaron con un supuesto y conviene <strong>medir</strong>.</li>
+<li><strong>El caso de negocio se sostiene como plataforma multi-minimarket.</strong> La arquitectura ya está preparada: un mismo despliegue atiende varios minimarkets mediante <code>minimarket_id</code>, y el costo marginal de cada uno (S/ 32 al mes) es pequeño frente al precio.</li>
+<li><strong>Despliegue por etapas.</strong> Comenzar con la <strong>variante económica</strong>: cubre sus costos con 2 minimarkets y tiene VAN positivo desde 4. Migrar a la <strong>variante completa</strong> cuando haya <strong>6 o más minimarkets</strong> o cuando los requisitos de seguridad y disponibilidad lo exijan.</li>
+<li><strong>Decisiones pendientes:</strong> fijar el precio del servicio y medir el beneficio de ventas recuperadas.</li>
+</ol>
+<h2>11. Limitaciones y riesgos de la estimación</h2>
+<ul>
+<li>Los beneficios dependen de <strong>supuestos comerciales</strong> (precio, cantidad de minimarkets, ventas recuperadas) que aún no están validados con clientes reales.</li>
+<li><strong>No se incluyen:</strong> costos de soporte, mantenimiento, ventas y marketing de la plataforma; impuestos (IGV); inflación; abandono de clientes; ni el costo del asesor humano que cada minimarket debe tener para los casos escalados.</li>
+<li>El tiempo TO-BE de 30 s por caso es una <strong>meta</strong>, no una medición de punta a punta; la latencia medida es por turno de conversación.</li>
+<li>Algunos precios son <strong>referenciales</strong> (Route 53, Supabase, servidor de la variante económica) y Twilio es un supuesto; deben validarse con la calculadora de precios de AWS y las páginas de cada proveedor. Los precios cambian.</li>
+<li>La integración con <strong>WhatsApp real no está validada en producción</strong> (la cuenta de prueba de Twilio expiró); el costo de mensajería es una estimación.</li>
+<li>El <strong>estado en memoria</strong> (memoria del bot y casos del asesor) obliga a una sola tarea; escalar a varias réplicas requiere agregar Redis o PostgreSQL, un costo no incluido arriba.</li>
+</ul>
+<h2>12. Conclusión</h2>
+<p>La Plataforma IPA resuelve un problema operativo real (ciclo de 1.56 horas, 35 % de reprocesos, eficiencia de 17.5 %), pero <strong>para un único minimarket de 45 pedidos mensuales su costo de operación supera el ahorro de mano de obra</strong>: ROI negativo, sin periodo de recuperación y VAN negativo. La inversión se justifica como <strong>plataforma multi-minimarket</strong>. En la variante económica, con <strong>4 minimarkets</strong> el VAN es positivo (+S/ 943), con <strong>5</strong> el ROI es +93 % y la inversión se recupera en 18.7 meses (VAN +S/ 4,341), y con <strong>10</strong> el ROI es +358 % y el retorno 7.9 meses (VAN +S/ 21,332). La recomendación es desplegar primero la variante económica y evolucionar a la completa al superar los 6 minimarkets, validando antes los precios referenciales y el precio de venta del servicio.</p>
+<h2>13. Fuentes</h2>
+<ul>
+<li>AWS Price List (lista de precios oficial, región us-east-1), consultada el 01/12/2026: pricing.us-east-1.amazonaws.com. Fargate, Application Load Balancer, AWS WAF, Secrets Manager, ECR y CloudWatch.</li>
+<li>Documentación de precios de Amazon VPC (NAT Gateway): docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html</li>
+<li>LangSmith, proyecto farro-mendez-ipa, 02/11/2026: 16 trazas (costo medio US$ 0.0012, latencia mediana 5.0 s).</li>
+<li>Diagnóstico AS-IS del proceso, FARRO MENDEZ CORPORATION S.A.C. (tiempo de ciclo, trabajo efectivo, reprocesos y costo horario).</li>
+</ul></body></html>

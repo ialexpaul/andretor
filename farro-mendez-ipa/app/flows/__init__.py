@@ -1,6 +1,5 @@
-"""Exportación de flujos de automatización."""
+"""Exportación del flujo de automatización agéntica."""
 
-from app.flows.rpa_flow import procesar_flujo_rpa
-from app.flows.agentic_flow import procesar_flujo_agentico
+from app.flows.agentic_flow import procesar_flujo_agentico, grafo_agente
 
-__all__ = ["procesar_flujo_rpa", "procesar_flujo_agentico"]
+__all__ = ["procesar_flujo_agentico", "grafo_agente"]

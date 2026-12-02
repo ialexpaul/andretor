@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel del asesor · FARRO MENDEZ IPA</title>
+<style>
+  :root{--bg:#212121;--panel:#171717;--panel2:#2a2a2a;--line:#383838;--txt:#ececec;--mut:#9a9a9a;--acc:#10a37f;--user:#303030;--warn:#f0b429}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt);height:100vh;display:flex}
+  aside{width:320px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+  aside h1{font-size:15px;padding:16px;border-bottom:1px solid var(--line)}
+  aside h1 small{display:block;color:var(--mut);font-weight:400;margin-top:3px}
+  #lista{overflow:auto;flex:1}
+  .caso{padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+  .caso:hover,.caso.sel{background:var(--panel2)}
+  .caso b{font-size:14px}
+  .caso small{display:block;color:var(--mut);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .badge{background:var(--warn);color:#000;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700;float:right}
+  main{flex:1;display:flex;flex-direction:column;min-width:0}
+  header{padding:14px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
+  header h2{font-size:15px;flex:1}
+  header span{color:var(--mut);font-size:12px;font-weight:400;display:block}
+  button{background:var(--acc);border:0;color:#fff;padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit;font-size:13px}
+  button.sec{background:#3a3a3a}
+  #msgs{flex:1;overflow:auto;padding:20px 24px;display:flex;flex-direction:column;gap:10px}
+  .m{max-width:70%;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word}
+  .m small{display:block;color:var(--mut);font-size:10.5px;margin-top:4px}
+  .m.cliente{align-self:flex-start;background:var(--user)}
+  .m.asesor{align-self:flex-end;background:#0e6e57}
+  .m.bot,.m.sistema{align-self:center;background:transparent;border:1px dashed var(--line);color:var(--mut);font-size:12.5px}
+  .m img{display:block;max-width:260px;border-radius:10px;margin-bottom:6px;cursor:zoom-in}
+  .vacio{margin:auto;color:var(--mut);text-align:center}
+  .composer{padding:12px 24px 20px;display:flex;gap:10px;border-top:1px solid var(--line)}
+  textarea{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:12px;color:var(--txt);font:inherit;font-size:14px;padding:10px 12px;resize:none;height:44px}
+  textarea:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<aside>
+  <h1>Bandeja de asesores<small id="resumen">Cargando…</small></h1>
+  <div id="lista"></div>
+</aside>
+<main>
+  <header>
+    <h2 id="titulo">Selecciona un caso<span id="sub"></span></h2>
+    <button class="sec" id="btnBot" disabled>Devolver al bot</button>
+  </header>
+  <div id="msgs"><div class="vacio">Los casos escalados por el asistente aparecen a la izquierda.</div></div>
+  <div class="composer">
+    <textarea id="inp" placeholder="Escribe al cliente… (Enter para enviar)" disabled></textarea>
+    <button id="enviar" disabled>Enviar</button>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const hora = ts => new Date(ts).toLocaleTimeString("es-PE",{hour:"2-digit",minute:"2-digit"});
+// Acceso directo: /asesor?token=XXXX guarda el token y lo quita de la barra de direcciones
+const _t = new URLSearchParams(location.search).get("token");
+if(_t){ localStorage.setItem("ipa_asesor_token", _t); history.replaceState(null, "", location.pathname); }
+let token = localStorage.getItem("ipa_asesor_token") || "";
+let actual = null, ultimaFirma = "";
+
+async function api(url, opts = {}){
+  const r = await fetch(url, {...opts, headers: {"Content-Type":"application/json","X-Asesor-Token":token}});
+  if(r.status === 401){
+    token = prompt("Token de asesor (ASESOR_TOKEN del servidor):") || "";
+    localStorage.setItem("ipa_asesor_token", token);
+    if(token) return api(url, opts);
+  }
+  if(!r.ok) throw new Error((await r.json().catch(()=>({}))).detail || ("HTTP " + r.status));
+  return r.json();
+}
+
+async function cargarLista(){
+  try{
+    const casos = await api("/api/asesor/casos");
+    $("resumen").textContent = casos.length ? `${casos.length} caso(s) abierto(s)` : "Sin casos pendientes";
+    $("lista").innerHTML = casos.map(c => `<div class="caso ${c.telefono===actual?'sel':''}" data-t="${esc(c.telefono)}">
+      ${c.no_leidos ? `<span class="badge">${c.no_leidos}</span>` : ""}
+      <b>📱 ${esc(c.telefono)}</b><small>${esc(c.minimarket_id)} · ${esc(c.ultimo || c.motivo)}</small></div>`).join("");
+    document.querySelectorAll(".caso").forEach(el => el.onclick = () => abrir(el.dataset.t));
+    if(actual && !casos.find(c => c.telefono === actual)) cerrarVista();
+  }catch(e){ $("resumen").textContent = "Error: " + e.message; }
+}
+
+function cerrarVista(){
+  actual = null; ultimaFirma = "";
+  $("titulo").innerHTML = "Selecciona un caso<span id='sub'></span>";
+  $("msgs").innerHTML = `<div class="vacio">Caso cerrado o sin selección.</div>`;
+  ["inp","enviar","btnBot"].forEach(i => $(i).disabled = true);
+}
+
+async function abrir(tel){
+  actual = tel; ultimaFirma = "";
+  ["inp","enviar","btnBot"].forEach(i => $(i).disabled = false);
+  await refrescar(true); $("inp").focus(); cargarLista();
+}
+
+async function refrescar(forzar){
+  if(!actual) return;
+  try{
+    const c = await api("/api/asesor/casos/" + encodeURIComponent(actual));
+    const firma = c.msgs.length + ":" + (c.msgs.at(-1)?.id || 0);
+    if(!forzar && firma === ultimaFirma) return;
+    ultimaFirma = firma;
+    $("titulo").innerHTML = `📱 ${esc(c.telefono)}<span>${esc(c.minimarket_id)} · ${esc(c.motivo || "")}</span>`;
+    const box = $("msgs"), abajo = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.innerHTML = c.msgs.map(m => {
+      const quien = {cliente:"Cliente", asesor:"Tú", bot:"🤖 Asistente", sistema:"Sistema"}[m.rol] || m.rol;
+      return `<div class="m ${m.rol}">${m.img ? `<img src="${m.img}" alt="adjunto" onclick="window.open(this.src)">` : ""}${esc(m.texto)}<small>${quien} · ${hora(m.ts)}</small></div>`;
+    }).join("");
+    if(forzar || abajo) box.scrollTop = box.scrollHeight;
+  }catch(e){ if(String(e.message).includes("404")) cerrarVista(); }
+}
+
+async function enviar(){
+  const t = $("inp").value.trim();
+  if(!t || !actual) return;
+  $("inp").value = "";
+  try{ await api("/api/asesor/responder", {method:"POST", body: JSON.stringify({telefono: actual, texto: t})}); await refrescar(true); }
+  catch(e){ alert("No se pudo enviar: " + e.message); $("inp").value = t; }
+}
+
+$("enviar").onclick = enviar;
+$("inp").addEventListener("keydown", e => { if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); enviar(); }});
+$("btnBot").onclick = async () => {
+  if(!actual || !confirm("¿Devolver este cliente al asistente? El bot volverá a responderle.")) return;
+  try{ await api("/api/asesor/devolver-bot", {method:"POST", body: JSON.stringify({telefono: actual})}); cerrarVista(); cargarLista(); }
+  catch(e){ alert(e.message); }
+};
+
+cargarLista();
+setInterval(() => { cargarLista(); refrescar(false); }, 2500);
+</script>
+</body>
+</html>

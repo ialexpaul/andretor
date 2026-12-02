@@ -1,43 +1,23 @@
-import asyncio
-import sys
-from sqlalchemy import text
+"""Diagnóstico de conexión a Supabase (sin imprimir claves).  Uso: python test_conexion.py"""
+import socket
+from urllib.parse import urlparse
 
-# Soporte para salida UTF-8 en consolas Windows
-if hasattr(sys.stdout, "reconfigure"):
+from app.config import settings
+
+host = urlparse(settings.SUPABASE_URL).hostname or ""
+print(f"1) Host configurado: {host}")
+try:
+    print(f"   DNS OK -> {socket.gethostbyname(host)}")
+except OSError as e:
+    print(f"   [X] DNS falló ({e}). La URL del .env es incorrecta o el proyecto ya no existe.")
+    raise SystemExit(1)
+
+from app.database import supabase_client as sb
+
+print("2) Leyendo tablas...")
+for tabla in ("inventario", "minimarkets", "pedidos", "ventas"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-    except Exception:
-        pass
-
-from app.database import engine
-
-async def test_conexion():
-    try:
-        async with engine.connect() as conn:
-            print("==========================================")
-            print("✅ CONEXIÓN EXITOSA A SUPABASE")
-            print("==========================================")
-            
-            # Obtener datos de la base de datos
-            res = await conn.execute(text("SELECT current_database(), current_user"))
-            db, user = res.fetchone()
-            print(f"Base de datos: {db}")
-            print(f"Usuario autenticado: {user}")
-            
-            # Consultar tablas en el esquema public
-            res_tables = await conn.execute(text(
-                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name"
-            ))
-            tables = [r[0] for r in res_tables.fetchall()]
-            print(f"\nTablas encontradas en el schema 'public' ({len(tables)} tablas):")
-            for t in tables:
-                print(f"  📁 {t}")
-            print("==========================================")
-            await conn.close()
+        n = len(sb.table(tabla).select("*").limit(1000).execute().data)
+        print(f"   [OK] {tabla}: {n} filas")
     except Exception as e:
-        print("==========================================")
-        print(f"❌ Error de conexion: {e}")
-        print("==========================================")
-
-if __name__ == "__main__":
-    asyncio.run(test_conexion())
+        print(f"   [X] {tabla}: {str(e)[:120]}")

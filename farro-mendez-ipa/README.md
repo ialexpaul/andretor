@@ -1,25 +1,62 @@
-# 🏪 FARRO MENDEZ CORPORATION S.A.C. — IPA Platform
+# 🏪 FARRO MENDEZ CORPORATION S.A.C. — IPA Platform (100% Agéntico)
 
 > **Automatización Inteligente de Procesos (IPA)**  
-> Sistema de atención de pedidos por WhatsApp con Flujo RPA Orquestado y Flujo Agéntico con Gemini.
+> Sistema de atención y cierre de pedidos por canal digital (WhatsApp) con Arquitectura 100% Agéntica basada en el ecosistema **LangChain, LangGraph y LangSmith**.
 
 ---
 
 ## 📋 Descripción del Proyecto
 
-Este repositorio implementa la digitalización y automatización del proceso de **Atención de Pedidos Digitales por WhatsApp (modelo BPMN TO-BE)** para la empresa FARRO MENDEZ CORPORATION S.A.C.
+Este repositorio implementa la digitalización y automatización integral del proceso de **Atención de Pedidos Digitales por WhatsApp (modelo BPMN TO-BE)** para la empresa **FARRO MENDEZ CORPORATION S.A.C.**, conforme a las especificaciones académicas de automatización inteligente y los estándares de orquestación agéntica.
 
 ### Problema que resuelve
-| Indicador | AS-IS (Manual) | TO-BE (Automatizado) |
-|-----------|---------------|----------------------|
-| Tiempo de ciclo | 1.5 – 2.2 horas | ~16 minutos efectivos |
-| Reprocesos por error | 35% | ≈0% (idempotencia SHA-256) |
-| Visibilidad de stock | Ninguna | Tiempo real (PostgreSQL) |
-| Costo por pedido | S/ 12,546.11 | Drásticamente reducido |
+| Indicador | AS-IS (Manual) | TO-BE Meta (100% Agéntico) |
+|---|---|---|
+| Tiempo de ciclo (Mediana) | 1.56 horas | < 2.0 minutos |
+| Tiempo de ciclo (Máximo) | 2.20 horas | < 5.0 minutos |
+| Trabajo efectivo por caso | 16.30 minutos | < 30 segundos |
+| Eficiencia de Ciclo (PCE) | 17.50 % | > 90 % |
+| Reprocesos por error | 35.00 % | ≈ 0.00 % (Idempotencia SHA-256) |
+| Visibilidad de stock | Silos / Manual | Tiempo real (PostgreSQL + Tool) |
 
-### Dos flujos intercambiables por `FLOW_MODE`:
-- **`rpa` (por defecto):** Flujo determinista orquestado, máquina de estados estricta con 3 fases BPMN.  
-- **`agentic`:** AI Agent autónomo con LangChain + Google Gemini 1.5 Flash, con memoria de ventana por sesión telefónica.
+---
+
+## 🏛️ Las 4 Capas del Ecosistema LangChain
+
+El sistema exhibe explícitamente las 4 capas arquitectónicas requeridas:
+
+1. **Capa 1: `langchain-core` (Abstracciones Base y LCEL):**
+   - Uso de `ChatPromptTemplate`, `StrOutputParser`, `BaseMessage`, `HumanMessage`, `AIMessage`, `SystemMessage`, y reducer `add_messages`.
+   - Pipeline funcional **LCEL explícito** con el operador pipe (`|`):
+     ```python
+     cadena_validacion = prompt_validacion | llm | StrOutputParser()
+     ```
+   - Decorador `@tool` con tipado estricto en el catálogo de herramientas.
+
+2. **Capa 2: `langchain + langgraph` (Orquestación Agéntica y Grafos):**
+   - `StateGraph(EstadoAgente)` explícito con nodos nombrados (`validar_entrada`, `agente`, `herramientas`, `derivar_humano`).
+   - Aristas directas y aristas condicionales (`add_conditional_edges`).
+   - **Topología de Grafos con cálculo de grados (In-degree / Out-degree / Total):**
+     * `START`: Saliente=1, Entrante=0 → Grado = 1
+     * `validar_entrada`: Saliente=1, Entrante=1 → Grado = 2
+     * `agente`: Saliente=3, Entrante=2 → Grado = 5
+     * `herramientas`: Saliente=1, Entrante=1 → Grado = 2
+     * `derivar_humano`: Saliente=1, Entrante=1 → Grado = 2
+     * `END`: Saliente=0, Entrante=2 → Grado = 2
+   - **Deep Agents / Sub-agentes:** Agente cognitivo principal con 6 tools especializadas.
+   - **Human-in-the-Loop (HITL):** Grafo compilado con `interrupt_before=["herramientas"]` y persistencia con `MemorySaver` mapeado por `thread_id` (teléfono del cliente).
+
+3. **Capa 3: `langserve / FastAPI` (Servicio y Exposición REST):**
+   - Webhooks de WhatsApp Cloud API (`GET /webhook`, `POST /webhook`).
+   - Endpoints de gobierno HITL:
+     * `POST /api/hitl/resumir` para reanudación o rechazo supervisado.
+     * `GET /api/hitl/estado` para inspección del checkpointer.
+   - Banco de pruebas Lab 2: `POST /api/proceso/solicitud`.
+   - Auditoría: `/api/inventario`, `/api/pedidos`, `/api/ventas`, `/api/cola-fallidos`, `/api/casos-escalados`.
+
+4. **Capa 4: `langsmith` (Observabilidad y Trazabilidad en Tiempo Real):**
+   - Integración nativa vía variables de entorno (`LANGCHAIN_TRACING_V2=true`, `LANGCHAIN_PROJECT=farro-mendez-ipa`).
+   - Telemetría completa de latencia, costo en tokens, llamados a herramientas y ejecuciones de StateGraph.
 
 ---
 
@@ -27,7 +64,7 @@ Este repositorio implementa la digitalización y automatización del proceso de 
 
 ```
 farro-mendez-ipa/
-├── .env.example              ← Variables de entorno (COPIA como .env)
+├── .env.example              ← Variables de entorno y LangSmith
 ├── .gitignore
 ├── README.md
 ├── requirements.txt
@@ -36,271 +73,67 @@ farro-mendez-ipa/
 ├── alembic.ini
 ├── pytest.ini
 ├── app/
-│   ├── main.py               ← FastAPI + Webhook + Endpoints de Auditoría
-│   ├── config.py             ← Settings Pydantic (DATABASE_URL, tokens, FLOW_MODE)
+│   ├── main.py               ← FastAPI + Webhook + Endpoints HITL y Auditoría
+│   ├── config.py             ← Settings Pydantic con LangSmith Tracing V2
 │   ├── database.py           ← Engine async SQLAlchemy 2.0 + sessionmaker
-│   ├── models/               ← ORM (inventario, pedidos, conversaciones, ventas, fallidos, escalados)
-│   ├── schemas/              ← Pydantic schemas para WhatsApp, pedidos y comprobantes
-│   ├── services/             ← Capa de negocio (WhatsApp, Gemini, inventario, pedidos, ventas)
+│   ├── models/               ← ORM (inventario, pedidos, ventas, fallidos, escalados)
+│   ├── schemas/              ← Contratos de entrada y esquemas WhatsApp
+│   ├── services/             ← Servicios auxiliares (LCEL chain, idempotencia, DB)
 │   ├── flows/
-│   │   ├── rpa_flow.py       ← Flujo Orquestado (determinista, fases consulta→confirmacion→pago)
-│   │   └── agentic_flow.py   ← Flujo Agéntico (LangChain Tool Calling + Gemini)
-│   ├── tools/                ← 6 tools para el AI Agent (BPMN TO-BE)
-│   └── utils/                ← Logger + Constantes de negocio
+│   │   ├── __init__.py       ← Exportación del flujo agéntico y grafo
+│   │   └── agentic_flow.py   ← StateGraph explícito LangGraph (4 nodos, HITL, LCEL)
+│   ├── tools/                ← 6 tools del Agente (BPMN TO-BE)
+│   └── utils/                ← Logger estructurado y constantes
 ├── alembic/
-│   └── versions/
-│       └── 0001_initial_schema.py  ← Migración inicial (6 tablas)
+│   └── versions/             ← Migración inicial de tablas PostgreSQL
 └── tests/
-    ├── test_idempotencia.py
-    ├── test_rpa_flow.py
-    └── test_agentic_flow.py
+    ├── test_banco_pruebas_lab2.py  ← Banco de 4 pruebas obligatorias E2
+    ├── test_idempotencia.py        ← Validación SHA-256
+    └── test_agentic_flow.py        ← Tests unitarios de tools y prompt agéntico
 ```
 
 ---
 
-## ✅ Requisitos Previos
+## ⚙️ Configuración y Ejecución
 
-- **Python 3.11+** → [python.org](https://www.python.org/downloads/)
-- **PostgreSQL 14+** → [postgresql.org](https://www.postgresql.org/download/)
-- **DBeaver** (gestión visual de la BD) → [dbeaver.io](https://dbeaver.io/download/)
-- **ngrok** (para exponer el webhook de WhatsApp) → [ngrok.com](https://ngrok.com/download)
-
----
-
-## ⚙️ Instalación
-
-### 1. Clonar el repositorio
-```bash
-git clone https://github.com/tu-usuario/farro-mendez-ipa.git
-cd farro-mendez-ipa
-```
-
-### 2. Crear entorno virtual e instalar dependencias
-```bash
-python -m venv .venv
-# Windows
-.venv\Scripts\activate
-# Linux/Mac
-source .venv/bin/activate
-
-pip install -r requirements.txt
-```
-
-### 3. Configurar variables de entorno
+### 1. Variables de Entorno (`.env`)
 ```bash
 cp .env.example .env
-# Edita el archivo .env con tus credenciales reales
 ```
-
----
-
-## 🗄️ Configuración de Base de Datos en DBeaver
-
-1. Abre DBeaver y crea una nueva conexión PostgreSQL.
-2. Configura:
-   - **Host:** `localhost`
-   - **Puerto:** `5432`
-   - **Base de datos:** `farro_mendez`
-   - **Usuario:** `postgres`
-   - **Contraseña:** (la que pusiste en `.env`)
-3. Crea la base de datos si no existe:
-```sql
-CREATE DATABASE farro_mendez;
-```
-
----
-
-## 🔄 Migraciones Alembic
-
-```bash
-# Aplicar la migración inicial (crea las 6 tablas)
-alembic upgrade head
-
-# Ver estado actual de migraciones
-alembic current
-
-# Revertir la última migración
-alembic downgrade -1
-```
-
----
-
-## 🚀 Levantar el Servidor
-
-```bash
-# Modo desarrollo con auto-reload
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-
-# Verificar que funciona
-curl http://localhost:8000/health
-```
-
-La documentación interactiva Swagger UI estará disponible en:
-📄 http://localhost:8000/docs
-
----
-
-## 🌐 Exponer el Webhook con ngrok
-
-WhatsApp Cloud API requiere una URL pública HTTPS para enviar los mensajes al sistema.
-
-```bash
-# En una terminal aparte
-ngrok http 8000
-
-# Copiar la URL HTTPS generada (ej: https://abc123.ngrok.io)
-# Configurar en Meta Developers como:
-# Callback URL: https://abc123.ngrok.io/webhook
-# Verify Token: (el valor de WHATSAPP_VERIFY_TOKEN en tu .env)
-```
-
----
-
-## 🔀 Alternar entre Flujo RPA y Agéntico
-
-Edita el archivo `.env`:
-
+Configura tu clave de Gemini y LangSmith:
 ```env
-# Para el Flujo RPA Orquestado (determinista, recomendado para producción)
-FLOW_MODE=rpa
+GEMINI_API_KEY=tu_api_key_de_gemini
+GEMINI_MODEL=gemini-2.5-flash
 
-# Para el Flujo Agéntico (AI Agent con Gemini, mayor flexibilidad)
-FLOW_MODE=agentic
+LANGCHAIN_TRACING_V2=true
+LANGCHAIN_API_KEY=tu_api_key_de_langsmith
+LANGCHAIN_PROJECT=farro-mendez-ipa
+LANGCHAIN_ENDPOINT=https://api.smith.langchain.com
 ```
 
-Reinicia el servidor para aplicar el cambio.
-
-### Diferencias clave entre ambos flujos:
-
-| Característica | Flujo RPA | Flujo Agéntico |
-|---|---|---|
-| Tipo | Determinista / Orquestado | Autónomo / Razonamiento |
-| Control de fase | Máquina de estados explícita | Memoria de ventana + tools |
-| Modelo IA | Gemini (solo para extracción) | Gemini (razonamiento completo) |
-| Fallback | No aplica | Cae en RPA si no hay API Key |
-| Ideal para | Producción controlada | Escenarios complejos / conversacionales |
-
----
-
-## 🧪 Ejecutar Pruebas
-
+### 2. Iniciar el Servidor FastAPI
 ```bash
-# Ejecutar todos los tests
-pytest
-
-# Con reporte detallado
-pytest -v
-
-# Solo tests de idempotencia
-pytest tests/test_idempotencia.py -v
-
-# Solo tests del flujo RPA
-pytest tests/test_rpa_flow.py -v
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
+Documentación Swagger UI: [http://localhost:8000/docs](http://localhost:8000/docs)
 
 ---
 
-## 🐳 Docker (Opcional)
+## 🧪 Pruebas de Human-in-the-Loop (HITL)
 
-```bash
-# Levantar PostgreSQL + FastAPI en contenedores
-docker-compose up -d
-
-# Ver logs del servicio
-docker-compose logs -f app
-
-# Detener
-docker-compose down
-```
-
----
-
-## 📡 Endpoints Disponibles
-
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| GET | `/` | Información del sistema |
-| GET | `/health` | Estado de salud |
-| GET | `/docs` | Swagger UI |
-| GET | `/webhook` | Verificación Meta (hub.challenge) |
-| POST | `/webhook` | Recepción de mensajes WhatsApp |
-| POST | `/api/test/message` | **Simular mensaje sin WhatsApp real** |
-| GET | `/api/inventario` | Listar catálogo de productos |
-| GET | `/api/pedidos` | Listar pedidos |
-| GET | `/api/ventas` | Listar ventas |
-| GET | `/api/cola-fallidos` | Listar solicitudes fallidas |
-| GET | `/api/casos-escalados` | Listar casos derivados a humano |
-
-### Probar sin WhatsApp (endpoint de testing local):
-```bash
-# Simular una consulta de producto
-curl -X POST "http://localhost:8000/api/test/message?telefono=51987654321&texto=Quiero+2+balanzas"
-
-# Simular confirmación de compra
-curl -X POST "http://localhost:8000/api/test/message?telefono=51987654321&texto=si"
-
-# Simular envío de comprobante
-curl -X POST "http://localhost:8000/api/test/message?telefono=51987654321&texto=OP987654321"
-```
+1. **Simular mensaje y pausar antes de herramientas:**
+   ```bash
+   curl -X POST "http://localhost:8000/api/test/message?telefono=51987654321&texto=Quiero+2+balanzas&auto_resume_hitl=false"
+   ```
+2. **Inspeccionar el estado pausado:**
+   ```bash
+   curl -X GET "http://localhost:8000/api/hitl/estado?telefono=51987654321"
+   ```
+3. **Reanudar la ejecución aprobando la herramienta:**
+   ```bash
+   curl -X POST "http://localhost:8000/api/hitl/resumir?telefono=51987654321&aprobado=true"
+   ```
 
 ---
 
-## 🔐 Credenciales Requeridas
-
-Para que el sistema funcione completamente, necesitas obtener estas credenciales y agregarlas al archivo `.env`:
-
-### 1. 🟢 WhatsApp Cloud API (Meta for Developers)
-- **Variable:** `WHATSAPP_API_TOKEN`
-- **Dónde obtener:** [Meta for Developers](https://developers.facebook.com/) → Crear App → Configurar WhatsApp → Obtener Token de acceso permanente
-- **Variable:** `WHATSAPP_PHONE_NUMBER_ID`
-- **Dónde obtener:** En la misma consola de Meta, panel de WhatsApp → Tu número de teléfono → ID del número
-- **Variable:** `WHATSAPP_VERIFY_TOKEN`
-- **Dónde obtener:** Lo defines tú (cualquier cadena secreta aleatoria). Se usa para verificar el webhook.
-
-### 2. 🔵 Google Gemini API
-- **Variable:** `GEMINI_API_KEY`
-- **Dónde obtener:** [Google AI Studio](https://aistudio.google.com/app/apikey) → Crear API Key
-- **Costo:** Plan gratuito incluye ~15 RPM con `gemini-1.5-flash`. Para producción se recomienda plan de pago.
-
-### 3. 🟡 PostgreSQL
-- **Variable:** `DATABASE_URL`
-- **Formato:** `postgresql+asyncpg://usuario:password@host:5432/farro_mendez`
-- **Local:** Instalar PostgreSQL y crear la base de datos `farro_mendez` con DBeaver.
-
----
-
-## 🏗️ Arquitectura del Sistema
-
-```
-WhatsApp Cloud API
-        │
-        ▼
-  POST /webhook (FastAPI)
-        │
-        ├── FLOW_MODE=rpa  ────────────► Flujo RPA Orquestado
-        │                                (Máquina de Estados)
-        │                                consulta → confirmacion → pago
-        │
-        └── FLOW_MODE=agentic ─────────► Flujo Agéntico
-                                         (LangChain + Gemini)
-                                         AI Agent con 6 tools + Window Memory
-                                                │
-                                         ┌──────┴──────┐
-                                         │             │
-                               Google Gemini      PostgreSQL
-                               (Validación +      (Inventario +
-                                Comprobante OCR)   Pedidos + Ventas)
-```
-
----
-
-## 📝 Notas de Desarrollo
-
-- El sistema funciona **sin API keys reales** en modo desarrollo: WhatsApp se simula en logs y Gemini cae en un parser heurístico.
-- La **idempotencia SHA-256** previene registrar el mismo pedido dos veces ante reenvíos del webhook.
-- El **Flujo Agéntico** tiene un fallback automático al Flujo RPA si Gemini no está disponible.
-- Los **endpoints de auditoría** (`/api/pedidos`, `/api/ventas`, etc.) son útiles para supervisión en DBeaver y dashboards.
-
----
-
-*FARRO MENDEZ CORPORATION S.A.C. — Sistema IPA v1.0.0*
+*FARRO MENDEZ CORPORATION S.A.C. — Plataforma IPA 100% Agéntica (LangGraph 2026)*

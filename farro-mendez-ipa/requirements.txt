@@ -17,11 +17,8 @@ python-dotenv>=1.0.1
 # --- Cliente HTTP Asíncrono ---
 httpx>=0.27.2
 
-# --- Base de Datos PostgreSQL (Async) ---
-sqlalchemy[asyncio]>=2.0.36
-greenlet>=3.1.1
-asyncpg>=0.30.0
-alembic>=1.14.0
+# --- Supabase Python SDK v2 (reemplaza SQLAlchemy + asyncpg) ---
+supabase>=2.0.0
 
 # --- Google Gemini API ---
 google-generativeai>=0.8.3
@@ -30,6 +27,16 @@ google-generativeai>=0.8.3
 langchain>=1.4.5
 langchain-core>=1.6.10
 langchain-google-genai>=4.4.2
+langchain-community>=0.3.0   # SupabaseVectorStore (vector_service.py)
+
+# --- LangGraph (Orquestación de Grafos — Capa 3) ---
+langgraph>=0.2.45
+
+# --- LangSmith (Observabilidad y Monitoreo — Capa 4) ---
+langsmith>=0.1.147
+
+# --- Twilio WhatsApp SDK (alternativa a Meta Cloud API) ---
+twilio>=9.3.0
 
 # --- Testing ---
 pytest>=8.3.3
